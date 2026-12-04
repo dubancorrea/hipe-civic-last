@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { ALL_MAJORS } from "@/lib/opportunities";
@@ -25,12 +25,24 @@ export default function VolunteerOpportunitiesPage() {
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const [motivation, setMotivation] = useState("");
   const [msg, setMsg] = useState("");
+  const [loadState, setLoadState] = useState<"loading" | "error" | "ready">("loading");
+
+  const loadOpps = useCallback(async () => {
+    setLoadState("loading");
+    try {
+      const res = await fetch("/api/opportunities/list");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const d = await res.json();
+      setOpps(d.opportunities || []);
+      setLoadState("ready");
+    } catch {
+      setLoadState("error");
+    }
+  }, []);
 
   useEffect(() => {
-    fetch("/api/opportunities/list")
-      .then((r) => r.json())
-      .then((d) => setOpps(d.opportunities || []));
-  }, []);
+    loadOpps();
+  }, [loadOpps]);
 
   const cats = ["All", "Arts", "Medicine", "STEM", "Community", "Education", "Advocacy"];
   const filtered = opps.filter(
@@ -38,6 +50,13 @@ export default function VolunteerOpportunitiesPage() {
       (cat === "All" || o.category === cat) &&
       (filter === "All" || o.major.includes(filter) || o.major.includes("Any Major"))
   );
+  const filtering = cat !== "All" || filter !== "All";
+  const placements = (n: number) => (n === 1 ? "placement" : "placements");
+
+  function clearFilters() {
+    setCat("All");
+    setFilter("All");
+  }
 
   async function apply(id: string) {
     setMsg("");
@@ -55,11 +74,16 @@ export default function VolunteerOpportunitiesPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-12">
-      <h1 className="text-6xl md:text-8xl font-black italic text-[#0055FF] tracking-tighter leading-[0.9]">
+      <h1 className="text-[min(10vw,6rem)] font-black italic text-[#0055FF] tracking-tighter leading-[0.9] break-words">
         OPPORTUNITIES
       </h1>
-      <p className="mt-4 text-neutral-600 max-w-2xl">
-        {opps.length} live placements — filter by your major or pick a category.
+      <p role="status" className="mt-4 text-neutral-600 max-w-2xl">
+        {loadState === "loading" && "Loading placements…"}
+        {loadState === "error" && "Placements couldn't be loaded."}
+        {loadState === "ready" &&
+          (filtering
+            ? `Showing ${filtered.length} of ${opps.length} ${placements(opps.length)}.`
+            : `${opps.length} live ${placements(opps.length)} — filter by your major or pick a category.`)}
       </p>
 
       {/* Filters */}
@@ -93,6 +117,32 @@ export default function VolunteerOpportunitiesPage() {
       </div>
 
       {msg && <p className="mt-4 text-sm font-bold text-[#0055FF]">{msg}</p>}
+
+      {loadState === "error" && (
+        <div role="alert" className="mt-8 border-4 border-black rounded-3xl p-6 brutal-shadow-sm flex items-center justify-between gap-4 flex-wrap">
+          <p className="font-bold">We couldn't load placements. Check your connection and try again.</p>
+          <button
+            onClick={loadOpps}
+            className="bg-[#0055FF] text-white px-5 py-2 rounded-full font-extrabold text-sm border-4 border-black hover:bg-black"
+          >
+            TRY AGAIN
+          </button>
+        </div>
+      )}
+
+      {loadState === "ready" && filtered.length === 0 && (
+        <div className="mt-8 border-4 border-dashed border-black rounded-3xl p-6 flex items-center justify-between gap-4 flex-wrap">
+          <p className="font-bold">No placements match, try another filter.</p>
+          {filtering && (
+            <button
+              onClick={clearFilters}
+              className="bg-black text-white px-5 py-2 rounded-full font-extrabold text-sm border-4 border-black hover:bg-[#0055FF]"
+            >
+              CLEAR FILTERS
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="mt-8 grid md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filtered.map((o, idx) => (

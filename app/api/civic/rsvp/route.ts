@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { dbConnect } from "@/lib/db";
 import RSVP from "@/models/RSVP";
+import { CIVIC_EVENTS, isPastEvent } from "@/lib/civic-events";
 
 export async function GET() {
   const session: any = await getServerSession(authOptions);
@@ -28,9 +29,15 @@ export async function POST(req: Request) {
   const session: any = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { eventId, eventTitle, eventDate } = await req.json();
-  if (!eventId || !eventTitle)
+  const { eventId } = await req.json();
+  if (!eventId)
     return NextResponse.json({ error: "Missing fields" }, { status: 400 });
+
+  // Only allow RSVPs to known events that haven't happened yet
+  const event = CIVIC_EVENTS.find((e) => e.id === eventId);
+  if (!event) return NextResponse.json({ error: "Event not found" }, { status: 404 });
+  if (isPastEvent(event))
+    return NextResponse.json({ error: "This event has already taken place" }, { status: 400 });
 
   await dbConnect();
   try {
@@ -39,8 +46,8 @@ export async function POST(req: Request) {
       userId: session.user.id,
       userEmail: session.user.email,
       eventId,
-      eventTitle,
-      eventDate: eventDate || "",
+      eventTitle: event.title,
+      eventDate: event.date,
     });
     return NextResponse.json({ ok: true, rsvpId: String(r._id) });
   } catch (e: any) {

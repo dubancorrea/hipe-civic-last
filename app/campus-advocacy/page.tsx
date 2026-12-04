@@ -7,7 +7,7 @@ export default function CampusAdvocacyPage() {
   ];
   return (
     <div className="mx-auto max-w-7xl px-6 py-16">
-      <h1 className="text-7xl md:text-9xl font-black italic text-[#0055FF] tracking-tighter leading-[0.9]">
+      <h1 className="text-[min(10vw,8rem)] font-black italic text-[#0055FF] tracking-tighter leading-[0.9] break-words">
         ADVOCACY
       </h1>
       <p className="mt-8 max-w-2xl text-xl text-neutral-700">
